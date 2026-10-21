@@ -1,109 +1,144 @@
 # Snakes and Ladders: OOP Mini-Game Edition
 
-## Project overview
+![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white)
+![SFML 3](https://img.shields.io/badge/SFML-3.0-8CC445)
+![Platform](https://img.shields.io/badge/platform-Windows-0078D6)
 
-This is a C++17/SFML implementation of Snakes and Ladders with randomized snakes and ladders, multiple players, difficulty levels, animated movement, and four minigames. The project is structured so that the backend/OOP logic is separated from the SFML frontend.
+A pixel-art take on Snakes and Ladders built in C++17 with SFML. It has randomised boards, 2–4 local players, three difficulty levels, animated movement, and four arcade minigames that decide whether you climb the ladder or slide down the snake.
 
-The main design focus is the backend:
+This was the final project for the **Object-Oriented Programming** course at the Institute of Business Administration (IBA), Karachi.
 
-- `Players` stores player identity and board position.
-- `Board` generates and stores snakes/ladders using maps.
-- `Minigames` defines an abstract base class for all minigames.
-- `MashMiniGame`, `DodgeMiniGame`, `TimingminiGame`, and `SequenceMiniGame` inherit from `Minigames`.
-- `GameManager` controls turns, dice rolls, state transitions, minigame creation, snake/ladder resolution, and the win condition.
-- `Frontend` uses SFML for rendering, input, sound, menus, and animations.
+<p align="center">
+  <img src="Final%20Assets/Assets/UI/Startup%20UI%20final.png" alt="Main menu" width="48%">
+  <img src="resized_assets/board.png" alt="Game board" width="48%">
+</p>
 
-## File structure
+## Features
+
+- **Randomised board.** Snakes and ladders are generated fresh for every match. Easy has 5 ladders and 3 snakes, Medium has 4 of each, and Hard has 3 ladders and 5 snakes.
+- **2–4 players.** Each player picks a character sprite, and turns are local hot-seat.
+- **Four minigames.** You have to earn a ladder, and you can fight off a snake:
+  - Ladder, chosen at random from:
+    - **Timing:** stop the spinning arrow inside the green zone.
+    - **Sequence:** enter the ←/→/Space pattern before time runs out.
+  - Snake, chosen at random from:
+    - **Dodge:** switch columns to avoid the falling snakes.
+    - **Mash:** hit Space enough times before the timer ends.
+- **Animated movement.** Pieces walk square by square, and there's a dice roll animation.
+- **Audio.** Background music and sound effects can be switched on or off from the menu.
+
+## Architecture
+
+The game logic is kept separate from the rendering layer, so the rules can be followed and tested without SFML.
 
 ```text
-main.cpp
-Players.h / Players.cpp
-Board.h / Board.cpp
-Minigames.h / Minigames.cpp
-GameManager.h / GameManager.cpp
-Frontend.h / Frontend.cpp
-Final Assets/Assets/       # images, fonts, and audio used by the frontend
-sfml/                       # local SFML include/lib/bin folder, if using bundled SFML
-CMakeLists.txt              # CMake build file
-Makefile                    # simple g++ build option
-run_game.bat                # Windows build/run helper, if included
+┌────────────┐      high-level calls      ┌──────────────────┐
+│  Frontend  │ ─────────────────────────▶ │   GameManager    │
+│  (SFML)    │ ◀───── state / queries ─── │  (state machine) │
+└────────────┘                            └──────┬───────────┘
+                                                 │ owns
+                     ┌───────────────┬───────────┴─────────┐
+                     ▼               ▼                     ▼
+                 Players          Board        std::unique_ptr<Minigames>
+                                                           │
+                         ┌────────────┬────────────┬───────┴─────┐
+                         ▼            ▼            ▼             ▼
+                   MashMiniGame DodgeMiniGame TimingminiGame SequenceMiniGame
 ```
 
-## Requirements
+| Class | Responsibility |
+|---|---|
+| `Players` | Player identity and board position |
+| `Board` | Generates snakes and ladders and stores them in maps |
+| `Minigames` | Abstract base class: the shared interface for every minigame |
+| `GameManager` | Turns, dice rolls, state transitions, minigame creation, snake/ladder resolution, and the win check |
+| `Frontend` | SFML rendering, input, audio, menus, and animation |
 
-- C++17-compatible compiler
-- MinGW-w64/MSYS2 GCC recommended on Windows
-- SFML 3.0
-- Required SFML DLLs beside the executable when running on Windows
+### OOP concepts demonstrated
 
-## Build option 1: CMake
+- **Encapsulation:** player position, board maps, and game state are private.
+- **Composition:** `GameManager` owns the players, the board, and the active minigame.
+- **Inheritance:** all four minigames derive from `Minigames`.
+- **Polymorphism:** the active minigame is held as a `std::unique_ptr<Minigames>` and updated through virtual calls.
+- **Abstraction:** the frontend calls high-level backend methods and never edits rule data directly.
+- **State machine:** the `GameState` enum controls the legal transitions between rolling, walking, minigame, sliding, and game over.
 
-From the project root:
+## Project structure
 
-```bash
-mkdir build
-cd build
-cmake ..
-cmake --build .
+```text
+├── main.cpp                 # entry point
+├── Players.h / .cpp
+├── Board.h / .cpp
+├── Minigames.h / .cpp
+├── GameManager.h / .cpp
+├── Frontend.h / .cpp
+├── CMakeLists.txt
+├── run_game.bat             # one-click g++ build + run (Windows)
+├── run_with_cmake.bat       # one-click CMake build + run (Windows)
+├── Final Assets/Assets/     # sprites, UI, fonts, audio
+├── resized_assets/          # downscaled textures used at runtime
+└── sfml/include/            # SFML 3 headers (libs/DLLs not committed)
 ```
 
-If SFML is installed through MSYS2, CMake may find it automatically. If the bundled `sfml/` folder is present in the project root, the provided `CMakeLists.txt` can also use the local include and library folders.
+## Building
 
-## Build option 2: Makefile / direct g++
+### Requirements
 
-From the project root:
+- A C++17 compiler (MinGW-w64 via MSYS2 UCRT64 is recommended on Windows)
+- [SFML 3.0](https://www.sfml-dev.org/download/)
+- CMake 3.16 or newer (optional)
 
-```bash
-make
+### 1. Add SFML
+
+The repo only includes the SFML headers. Download the SFML 3.0 build that matches your compiler, then copy its `lib/` and `bin/` folders into `sfml/`:
+
+```text
+sfml/
+├── include/   # already in the repo
+├── lib/       # from the SFML download
+└── bin/       # from the SFML download (the *-3.dll files)
 ```
 
-Equivalent direct command on Windows MinGW:
+If SFML is installed system-wide (for example `pacman -S mingw-w64-ucrt-x86_64-sfml`), you can skip this step.
+
+### 2. Build and run
+
+**Windows, one click:** double-click `run_game.bat` (g++) or `run_with_cmake.bat` (CMake).
+
+**CMake, manually:**
 
 ```bash
-g++ -std=c++17 main.cpp Players.cpp Board.cpp Minigames.cpp GameManager.cpp Frontend.cpp -o game.exe -I sfml/include -L sfml/lib -lsfml-graphics -lsfml-window -lsfml-audio -lsfml-system
-```
-
-## Running
-
-After building, run:
-
-```bash
+cmake -S . -B build -G "MinGW Makefiles"
+cmake --build build
 ./game.exe
 ```
 
-On Windows, keep these DLLs beside `game.exe`:
+**g++ directly:**
 
-```text
-sfml-graphics-3.dll
-sfml-window-3.dll
-sfml-audio-3.dll
-sfml-system-3.dll
+```bash
+g++ -std=c++17 main.cpp Players.cpp Board.cpp Minigames.cpp GameManager.cpp Frontend.cpp \
+    -o game.exe -I sfml/include -L sfml/lib \
+    -lsfml-graphics -lsfml-window -lsfml-audio -lsfml-system
 ```
 
-The asset folder must also remain in the same relative location expected by the frontend.
+Run `game.exe` from the project root so it can find `Final Assets/` and `resized_assets/`. Keep the four `sfml-*-3.dll` files next to the executable.
 
 ## Controls
 
-- Mouse: menu buttons, character selection, roll button
-- Space / Enter: roll dice when waiting for roll
-- Space: mash minigame, timing minigame, sequence minigame input
-- Left / Right or A / D: dodge minigame movement and sequence minigame input
-- Escape: return to menu or exit depending on screen
-
-## OOP concepts demonstrated
-
-- Encapsulation: private player position, board maps, and game state
-- Composition: `GameManager` owns players, board, and active minigame
-- Inheritance: all minigame classes inherit from `Minigames`
-- Polymorphism: active minigame is stored as `std::unique_ptr<Minigames>` and updated through a virtual function
-- Abstraction: frontend interacts with high-level backend methods instead of directly changing rule data
-- State machine: `GameState` controls legal transitions between rolling, walking, minigame, sliding, and game over
-
+| Input | Action |
+|---|---|
+| Mouse | Menu buttons, character select, roll button |
+| Space / Enter | Roll the dice |
+| Space | Mash, Timing, and Sequence minigames |
+| ← / → or A / D | Dodge movement and Sequence input |
+| Esc | Back to the menu, or quit |
 
 ## Known limitations
 
-- Local multiplayer only
-- No saved match history
-- No online mode
-- No AI player
-- Frontend depends on correct asset paths
+- Local multiplayer only: no online mode and no AI opponent
+- Match history isn't saved
+- The executable has to be run from the project root for asset paths to resolve
+
+## Author
+
+**Taha Saya**, Institute of Business Administration (IBA), Karachi
